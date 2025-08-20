@@ -1,0 +1,103 @@
+;
+; NetQoSDriver.inf - Advanced Network QoS Driver with FQ-CoDel, CAKE, and Hardware Offload
+; Supports: FQ-CoDel, COBALT, CAKE, HQFQ, Dual Queue L4S, Hardware QoS, Anti-Cheat Detection
+;
+
+[Version]
+Signature="$WINDOWS NT$"
+Class=WFPCALLOUTS
+ClassGuid={57465043-616C-6C6F-7574-5F636C617373}
+Provider=%ManufacturerName%
+CatalogFile=NetQoSDriver.cat
+DriverVer=01/01/2024,1.0.0.1
+PnpLockdown=1
+
+[DestinationDirs]
+DefaultDestDir = 12
+NetQoSDriver_Device_CoInstaller_CopyFiles = 11
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+NetQoSDriver.sys = 1,,
+WdfCoInstaller$KMDFCOINSTALLERVERSION$.dll = 1
+
+[Manufacturer]
+%ManufacturerName%=Standard,NT$ARCH$
+
+[Standard.NT$ARCH$]
+%NetQoSDriver.DeviceDesc%=NetQoSDriver_Device, Root\NetQoSDriver
+
+[NetQoSDriver_Device.NT]
+CopyFiles=Drivers_Dir
+AddReg=NetQoSDriver_Device.NT.AddReg
+
+[Drivers_Dir]
+NetQoSDriver.sys
+
+[NetQoSDriver_Device.NT.HW]
+AddReg=NetQoSDriver_Device.NT.AddReg
+
+[NetQoSDriver_Device.NT.AddReg]
+HKR,,DeviceCharacteristics,0x10001,0x0100         ; Use same security checks on relative opens
+HKR,,Security,,"D:P(A;;GA;;;BA)(A;;GA;;;SY)"      ; Allow generic-all access to Built-in Administrators and Local System
+
+; Device interface registration for user-mode access
+HKR,,DeviceInterfaceGUIDs,0x00010000,"{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}"
+
+; QoS-specific registry settings
+HKR,,QoSFeatures,0x00010000,"FQ-CoDel,COBALT,CAKE,HQFQ,DualQueueL4S,HardwareQoS,AntiCheat"
+HKR,,DefaultCodelTarget,0x00010001,5000          ; 5ms default CoDel target
+HKR,,DefaultCodelInterval,0x00010001,100000      ; 100ms default CoDel interval
+HKR,,DefaultQueueLimit,0x00010001,1000           ; Default queue limit
+HKR,,EcnEnabled,0x00010001,1                     ; ECN enabled by default
+HKR,,HardwareOffloadSupported,0x00010001,1       ; Hardware offload supported
+HKR,,AutorateEnabled,0x00010001,1                ; Autorate enabled by default
+
+; Device capabilities
+HKR,,DeviceType,0x00010001,0x00000012            ; FILE_DEVICE_NETWORK
+HKR,,DeviceCharacteristics,0x00010001,0x00000001 ; FILE_DEVICE_SECURE_OPEN
+
+[NetQoSDriver_Device.NT.Services]
+AddService = NetQoSDriver,%SPSVCINST_ASSOCSERVICE%, NetQoSDriver_Service_Inst
+
+[NetQoSDriver_Service_Inst]
+DisplayName    = %NetQoSDriver.SVCDESC%
+ServiceType    = 1               ; SERVICE_KERNEL_DRIVER
+StartType      = 3               ; SERVICE_DEMAND_START
+ErrorControl   = 1               ; SERVICE_ERROR_NORMAL
+ServiceBinary  = %12%\NetQoSDriver.sys
+Dependencies   = WFP,NDIS        ; Dependencies on WFP and NDIS services
+
+[NetQoSDriver_Device.NT.CoInstallers]
+AddReg=NetQoSDriver_Device_CoInstaller_AddReg
+CopyFiles=NetQoSDriver_Device_CoInstaller_CopyFiles
+
+[NetQoSDriver_Device_CoInstaller_AddReg]
+HKR,,CoInstallers32,0x00010000, "WdfCoInstaller$KMDFCOINSTALLERVERSION$.dll,WdfCoInstaller"
+
+[NetQoSDriver_Device_CoInstaller_CopyFiles]
+WdfCoInstaller$KMDFCOINSTALLERVERSION$.dll
+
+[NetQoSDriver_Device.NT.Wdf]
+KmdfService =  NetQoSDriver, NetQoSDriver_wdfsect
+
+[NetQoSDriver_wdfsect]
+KmdfLibraryVersion = 1.15
+
+; Device interface for user-mode applications
+[NetQoSDriver_Device.NT.Interfaces]
+AddInterface = {A1B2C3D4-E5F6-7890-ABCD-EF1234567890},%NetQoSDriver.InterfaceDesc%,NetQoSDriver_Interface_Inst
+
+[NetQoSDriver_Interface_Inst]
+HKR,,DeviceCharacteristics,0x00010001,0x00000001  ; FILE_DEVICE_SECURE_OPEN
+HKR,,Security,,"D:P(A;;GA;;;BA)(A;;GA;;;SY)"      ; Allow generic-all access to Built-in Administrators and Local System
+
+[Strings]
+SPSVCINST_ASSOCSERVICE= 0x00000002
+ManufacturerName="NetQoS Systems"
+DiskName = "NetQoS Driver Installation Disk"
+NetQoSDriver.DeviceDesc = "NetQoS Advanced Traffic Shaping Driver with FQ-CoDel, CAKE, and Hardware Offload"
+NetQoSDriver.SVCDESC = "NetQoS Advanced QoS Driver"
+NetQoSDriver.InterfaceDesc = "NetQoS Driver Interface"
